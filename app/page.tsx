@@ -56,11 +56,12 @@ function buildAdapted(disruptions: Set<Disruption>): Session[] {
 }
 
 export default function Home() {
-  const [slider, setSlider] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [disruptions, setDisruptions] = useState<Set<Disruption>>(new Set(["missed"]));
   const [adapted, setAdapted] = useState(false);
   const [adapting, setAdapting] = useState(false);
+  const [storyStep, setStoryStep] = useState(0);
   const demoRef = useRef<HTMLElement>(null);
 
   const sessions = useMemo(
@@ -72,16 +73,17 @@ export default function Home() {
   const baseLoad = baseline.reduce((total, item) => total + item.load, 0);
   const loadDelta = Math.round(((baseLoad - planLoad) / baseLoad) * 100);
 
-  function completeReveal(value: number) {
-    setSlider(value);
-    if (value >= 96 && !unlocked) {
-      setUnlocked(true);
-      window.setTimeout(() => demoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 720);
-    }
+  function unlockDemo() {
+    if (opening) return;
+    setOpening(true);
+    setUnlocked(true);
+    window.setTimeout(() => demoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 780);
+    window.setTimeout(() => setOpening(false), 1250);
   }
 
   function toggleDisruption(id: Disruption) {
     setAdapted(false);
+    setStoryStep(0);
     setDisruptions((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -92,10 +94,15 @@ export default function Home() {
 
   function adaptPlan() {
     setAdapting(true);
+    setAdapted(false);
+    setStoryStep(1);
+    window.setTimeout(() => setStoryStep(2), 430);
+    window.setTimeout(() => setStoryStep(3), 980);
     window.setTimeout(() => {
       setAdapted(true);
       setAdapting(false);
-    }, 760);
+      setStoryStep(4);
+    }, 1550);
   }
 
   return (
@@ -119,7 +126,7 @@ export default function Home() {
         <a href="#demo">See it adapt</a>
       </div>
 
-      <section id="top" className={`hero ${unlocked ? "hero-unlocked" : ""}`}>
+      <section id="top" className={`hero ${unlocked ? "hero-unlocked" : ""} ${opening ? "hero-opening" : ""}`}>
         <div className="hero-media" aria-hidden="true">
           <video autoPlay muted loop playsInline poster="hero-poster.jpg">
             <source src="hero-loop.mp4" type="video/mp4" />
@@ -127,7 +134,7 @@ export default function Home() {
         </div>
 
         <div className="hero-grid" aria-hidden="true" />
-        <div className="reveal-window" style={{ width: `${slider}%` }} aria-hidden="true">
+        <div className="reveal-window" style={{ width: unlocked ? "100%" : "0%" }} aria-hidden="true">
           <div className="reveal-copy">
             <span className="eyebrow">LIVE ADAPTATION</span>
             <div className="mini-week">
@@ -145,25 +152,21 @@ export default function Home() {
           <p className="hero-subtitle">Turn real-life disruptions into a safer, smarter training week—in seconds.</p>
         </div>
 
-        <div className="slice-control" style={{ "--slice": `${slider}%` } as CSSProperties}>
-          <div className="slice-labels">
-            <span>DRAG TO DISRUPT THE PLAN</span>
-            <span>{unlocked ? "DEMO UNLOCKED ✓" : `${slider}%`}</span>
+        <div className="slice-control">
+          <div>
+            <span className="eyebrow">SLIDE TO RESCUE THE WEEK</span>
+            <p>Miss a workout. Keep the goal.</p>
           </div>
-          <div className="slice-track">
-            <div className="slice-fill" />
-            <input
-              aria-label="Drag to reveal the adaptive training demo"
-              type="range"
-              min="0"
-              max="100"
-              value={slider}
-              onChange={(event) => completeReveal(Number(event.target.value))}
-              onInput={(event) => completeReveal(Number((event.target as HTMLInputElement).value))}
-            />
-            <div className="slice-thumb" aria-hidden="true"><span>SLIDE</span><b>→</b></div>
-          </div>
-          <p>Miss a workout. Keep the goal.</p>
+          <button
+            type="button"
+            className="ios-switch"
+            role="switch"
+            aria-checked={unlocked}
+            aria-label="Reveal the adaptive training demo"
+            onClick={unlockDemo}
+          >
+            <span>{unlocked ? "✓" : "→"}</span>
+          </button>
         </div>
       </section>
 
@@ -211,7 +214,7 @@ export default function Home() {
             <p className="privacy-note">SIMULATED DATA · NO ACCOUNT NEEDED</p>
           </aside>
 
-          <div className={`calendar-panel ${adapting ? "is-adapting" : ""} ${adapted ? "has-adapted" : ""}`}>
+          <div className={`calendar-panel ${adapting ? "is-adapting" : ""} ${adapted ? "has-adapted" : ""}`} data-story-stage={storyStep}>
             <div className="calendar-topline">
               <div><span className="eyebrow">JULY 13–19</span><strong>{adapted ? "Adapted training week" : "Original training week"}</strong></div>
               <div className="metric-row">
@@ -221,16 +224,24 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="week-grid">
-              {sessions.map((session, index) => (
-                <article key={`${session.day}-${session.title}`} className={`session-card state-${session.state ?? "normal"}`} style={{ "--delay": `${index * 55}ms` } as CSSProperties}>
-                  <div className="session-date"><span>{session.day}</span><b>{session.date}</b></div>
-                  <span className="session-type">{session.type}</span>
-                  <div className="session-icon">{session.type === "REST" ? "—" : session.type.includes("IMPACT") ? "↻" : "↗"}</div>
-                  <div className="session-copy"><strong>{session.title}</strong><span>{session.meta}</span></div>
-                  <div className="load-bar"><i style={{ width: `${Math.max(8, session.load)}%` }} /></div>
-                </article>
-              ))}
+            <div className="week-stage">
+              <div className="week-grid">
+                {sessions.map((session, index) => (
+                  <article key={`${session.day}-${session.title}`} className={`session-card state-${session.state ?? "normal"}`} style={{ "--delay": `${index * 55}ms` } as CSSProperties}>
+                    <div className="session-date"><span>{session.day}</span><b>{session.date}</b></div>
+                    <span className="session-type">{session.type}</span>
+                    <div className="session-icon">{session.type === "REST" ? "—" : session.type.includes("IMPACT") ? "↻" : "↗"}</div>
+                    <div className="session-copy"><strong>{session.title}</strong><span>{session.meta}</span></div>
+                    <div className="load-bar"><i style={{ width: `${Math.max(8, session.load)}%` }} /></div>
+                  </article>
+                ))}
+              </div>
+              <div className="story-motion" aria-hidden="true">
+                <span className="story-beacon story-missed">×</span>
+                <span className="story-trail"><i /></span>
+                <span className="story-beacon story-moved">↗</span>
+                <span className="story-beacon story-protected">✓</span>
+              </div>
             </div>
 
             <div className={`coach-note ${adapted ? "visible" : ""}`}>
@@ -246,8 +257,8 @@ export default function Home() {
               <div className="delta"><span>LOAD CHANGE</span><b>−{Math.max(4, loadDelta)}%</b></div>
             </div>
 
-            {!adapted && <div className="calendar-hint"><span>←</span> Select disruptions, then adapt your week</div>}
-            {adapting && <div className="adapt-overlay"><div className="scan-line" /><strong>Reading load, recovery &amp; race priority</strong><span>Protecting your key sessions…</span></div>}
+            {!adapted && !adapting && <div className="calendar-hint"><span>←</span> Select disruptions, then adapt your week</div>}
+            {adapting && <div className="adapt-progress" aria-hidden="true"><i /><i /><i /><i /></div>}
           </div>
         </div>
       </section>

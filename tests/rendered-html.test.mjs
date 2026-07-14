@@ -19,7 +19,8 @@ test("server-renders the Plan Rescue experience", async () => {
   const html = await response.text();
   assert.match(html, /<title>Plan Rescue · AiTrainingPlan<\/title>/i);
   assert.match(html, /Your plan can move/);
-  assert.match(html, /Drag to reveal the adaptive training demo/);
+  assert.match(html, /Reveal the adaptive training demo/);
+  assert.match(html, /data-story-stage="0"/);
   assert.match(html, /Adapt my week/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/);
 });
